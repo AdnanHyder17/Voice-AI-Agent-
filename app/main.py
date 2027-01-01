@@ -16,6 +16,7 @@ from app.db import SessionLocal, init_db
 from app.schemas import format_errors
 from app.seed import seed_if_empty
 from app.services.patients import PatientNotFound
+from app.voice import webhook as voice_webhook
 
 logger = logging.getLogger("app")
 
@@ -59,6 +60,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(patients_api.router)
+app.include_router(voice_webhook.router)
 
 
 @app.get("/health", tags=["system"], summary="Liveness and database check")
