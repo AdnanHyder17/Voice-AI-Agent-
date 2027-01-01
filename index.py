@@ -1,7 +1,8 @@
 """Vercel entry point.
 
-Vercel serves the ASGI app exported from this file as a serverless function;
-vercel.json routes every path to it. The application itself lives in app/.
+Vercel's FastAPI support looks for an ASGI app named `app` in a root-level
+entry file and serves it as a serverless function. The application itself
+lives in the app/ package; local development runs `uvicorn app.main:app`.
 """
 
 from app.main import app, startup
