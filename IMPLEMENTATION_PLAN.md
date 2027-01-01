@@ -2,6 +2,8 @@
 
 As of 1 January 2027. No application code is written yet.
 
+> **Hosting change, 1 January 2027.** Railway paused deploys on free and trial plans, so production now runs on Render's free tier with a free Neon Postgres database instead of Railway with SQLite on a volume. Local development and tests still use SQLite. Where sections below say "Railway" or "SQLite on a Railway volume", read "Render" and "Neon Postgres". Render's free service sleeps after 15 idle minutes, so a keep-awake ping is added once the URL exists.
+
 ## 1. Summary
 
 The recommended build is a Vapi voice agent on a free US number, backed by one Python FastAPI service with SQLite on a Railway persistent volume.

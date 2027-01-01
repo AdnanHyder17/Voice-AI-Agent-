@@ -15,10 +15,22 @@ class Base(DeclarativeBase):
     pass
 
 
+def _normalise_url(database_url: str) -> str:
+    """Hosted Postgres providers hand out postgres:// or postgresql:// URLs;
+    point them at the psycopg 3 driver this project installs."""
+    for prefix in ("postgres://", "postgresql://"):
+        if database_url.startswith(prefix):
+            return "postgresql+psycopg://" + database_url[len(prefix):]
+    return database_url
+
+
 def _build_engine(database_url: str) -> Engine:
+    database_url = _normalise_url(database_url)
     url = make_url(database_url)
     if not url.drivername.startswith("sqlite"):
-        return create_engine(database_url, pool_pre_ping=True)
+        # Serverless Postgres drops idle connections: test each one before use
+        # and retire them after five minutes.
+        return create_engine(database_url, pool_pre_ping=True, pool_recycle=300)
 
     kwargs: dict = {"connect_args": {"check_same_thread": False}}
     if url.database in (None, "", ":memory:"):

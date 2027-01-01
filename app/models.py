@@ -28,20 +28,29 @@ def _in_list(column: str, values: tuple[str, ...]) -> str:
     return f"{column} IN ({quoted})"
 
 
+def _ten_digit_checks(column: str, name: str, *, nullable: bool) -> list[CheckConstraint]:
+    """'Exactly ten digits', written once per database because the syntax differs:
+    SQLite has GLOB, PostgreSQL has regular expressions."""
+    null_ok = f"{column} IS NULL OR " if nullable else ""
+    return [
+        CheckConstraint(
+            f"{null_ok}(length({column}) = 10 AND {column} NOT GLOB '*[^0-9]*')", name=name
+        ).ddl_if(dialect="sqlite"),
+        CheckConstraint(f"{null_ok}{column} ~ '^[0-9]{{10}}$'", name=name).ddl_if(
+            dialect="postgresql"
+        ),
+    ]
+
+
 class Patient(Base):
     __tablename__ = "patients"
     __table_args__ = (
         CheckConstraint("length(first_name) BETWEEN 1 AND 50", name="ck_first_name_length"),
         CheckConstraint("length(last_name) BETWEEN 1 AND 50", name="ck_last_name_length"),
         CheckConstraint(_in_list("sex", SEX_VALUES), name="ck_sex_enum"),
-        CheckConstraint(
-            "length(phone_number) = 10 AND phone_number NOT GLOB '*[^0-9]*'",
-            name="ck_phone_10_digits",
-        ),
-        CheckConstraint(
-            "emergency_contact_phone IS NULL OR (length(emergency_contact_phone) = 10 "
-            "AND emergency_contact_phone NOT GLOB '*[^0-9]*')",
-            name="ck_emergency_phone_10_digits",
+        *_ten_digit_checks("phone_number", "ck_phone_10_digits", nullable=False),
+        *_ten_digit_checks(
+            "emergency_contact_phone", "ck_emergency_phone_10_digits", nullable=True
         ),
         CheckConstraint("length(city) BETWEEN 1 AND 100", name="ck_city_length"),
         CheckConstraint(_in_list("state", STATE_CODES), name="ck_state_code"),
