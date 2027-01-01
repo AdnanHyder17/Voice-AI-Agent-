@@ -2,7 +2,7 @@
 
 As of 1 January 2027. No application code is written yet.
 
-> **Hosting change, 1 January 2027.** Railway paused deploys on free and trial plans, so production now runs on Render's free tier with a free Neon Postgres database instead of Railway with SQLite on a volume. Local development and tests still use SQLite. Where sections below say "Railway" or "SQLite on a Railway volume", read "Render" and "Neon Postgres". Render's free service sleeps after 15 idle minutes, so a keep-awake ping is added once the URL exists.
+> **Hosting change, 1 January 2027.** Railway paused deploys on free and trial plans, and Render required a credit card. Production now runs on Vercel's free Hobby plan (as a serverless Python function) with a free Neon Postgres database, instead of Railway with SQLite on a volume. Local development and tests still use SQLite. Where sections below say "Railway" or "SQLite on a Railway volume", read "Vercel" and "Neon Postgres".
 
 ## 1. Summary
 

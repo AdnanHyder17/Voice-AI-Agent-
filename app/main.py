@@ -20,8 +20,18 @@ from app.services.patients import PatientNotFound
 logger = logging.getLogger("app")
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
+_started = False
+
+
+def startup() -> None:
+    """Configure logging, create tables and seed demo data. Runs once per process.
+
+    Called from the ASGI lifespan below, and directly by the serverless entry
+    point (api/index.py), where lifespan events are not guaranteed to fire.
+    """
+    global _started
+    if _started:
+        return
     settings = get_settings()
     logging.basicConfig(
         level=settings.log_level.upper(),
@@ -31,7 +41,13 @@ async def lifespan(_app: FastAPI):
     if settings.seed_data:
         with SessionLocal() as session:
             seed_if_empty(session)
+    _started = True
     logger.info("Service started")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    startup()
     yield
 
 
