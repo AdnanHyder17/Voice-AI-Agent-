@@ -101,8 +101,12 @@ async def handle_validation_error(_request: Request, exc: RequestValidationError
 
 
 @app.exception_handler(StarletteHTTPException)
-async def handle_http_error(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
-    codes = {404: "not_found", 405: "method_not_allowed"}
+async def handle_http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    if exc.status_code == 404:
+        message = f"No route matches {request.method} {request.url.path}."
+        logger.info("%s root_path=%r", message, request.scope.get("root_path"))
+        return failure(404, "not_found", message)
+    codes = {405: "method_not_allowed"}
     return failure(exc.status_code, codes.get(exc.status_code, "http_error"), str(exc.detail))
 
 
