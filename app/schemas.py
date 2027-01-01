@@ -334,6 +334,23 @@ class PatientOut(BaseModel):
     deleted_at: Timestamp | None = None
 
 
+class CallOut(BaseModel):
+    """One phone call, as returned by GET /patients/{id}/calls."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    call_id: str
+    patient_id: str | None
+    caller_number: str | None
+    outcome: str | None
+    ended_reason: str | None
+    started_at: Timestamp | None
+    ended_at: Timestamp | None
+    summary: str | None
+    transcript: str | None
+    created_at: Timestamp
+
+
 # --- Error formatting --------------------------------------------------------------
 
 

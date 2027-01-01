@@ -213,3 +213,13 @@ def test_end_of_call_keeps_the_outcome_of_a_completed_registration(client, sessi
 def test_other_message_types_are_acknowledged(client):
     response = client.post("/vapi/webhook", json={"message": {"type": "status-update"}}, headers=SECRET)
     assert response.json() == {"data": {"received": "status-update"}, "error": None}
+
+
+def test_call_transcript_is_listed_under_the_patient(client, valid_patient):
+    run(client, "save_patient", valid_patient, call_id="call-4")
+    client.post("/vapi/webhook", json=end_of_call("call-4"), headers=SECRET)
+    (patient,) = patients(client)
+    (call,) = client.get(f"/patients/{patient['patient_id']}/calls").json()["data"]
+    assert call["call_id"] == "call-4"
+    assert call["outcome"] == "registered"
+    assert call["transcript"]

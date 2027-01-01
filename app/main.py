@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app import dashboard
 from app.api import patients as patients_api
 from app.api.responses import ApiError, failure, success
 from app.config import get_settings
@@ -28,7 +29,7 @@ def startup() -> None:
     """Configure logging, create tables and seed demo data. Runs once per process.
 
     Called from the ASGI lifespan below, and directly by the serverless entry
-    point (api/index.py), where lifespan events are not guaranteed to fire.
+    point (index.py), where lifespan events are not guaranteed to fire.
     """
     global _started
     if _started:
@@ -61,6 +62,7 @@ app = FastAPI(
 )
 app.include_router(patients_api.router)
 app.include_router(voice_webhook.router)
+app.include_router(dashboard.router)
 
 
 @app.get("/health", tags=["system"], summary="Liveness and database check")
@@ -106,7 +108,6 @@ async def handle_validation_error(_request: Request, exc: RequestValidationError
 async def handle_http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     if exc.status_code == 404:
         message = f"No route matches {request.method} {request.url.path}."
-        logger.info("%s root_path=%r", message, request.scope.get("root_path"))
         return failure(404, "not_found", message)
     codes = {405: "method_not_allowed"}
     return failure(exc.status_code, codes.get(exc.status_code, "http_error"), str(exc.detail))

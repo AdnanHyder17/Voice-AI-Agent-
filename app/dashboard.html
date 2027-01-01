@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patient Registrations</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --text: #1c2430; --muted: #66707f;
+    --line: #e1e5eb; --accent: #1f5fbf; --accent-soft: #e8f0fc;
+    --ok: #1b7a43; --ok-soft: #e4f4ea; --warn: #96600a; --warn-soft: #fbf0d9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c; --panel: #1b212a; --text: #e6e9ee; --muted: #98a2b1;
+      --line: #2c3440; --accent: #7fb0ff; --accent-soft: #1f2d44;
+      --ok: #6fd39a; --ok-soft: #173424; --warn: #e7b867; --warn-soft: #3a2d14;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  h3 { font-size: 13px; margin: 22px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .muted { color: var(--muted); }
+  .toolbar { display: flex; gap: 8px; margin: 18px 0 12px; }
+  input[type=search] {
+    flex: 1; padding: 9px 12px; font: inherit; color: inherit;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  }
+  button {
+    padding: 9px 14px; font: inherit; color: var(--accent); cursor: pointer;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  }
+  button:hover { background: var(--accent-soft); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 14px; text-align: left; white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--line); }
+  tbody tr { cursor: pointer; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child { border-bottom: 0; }
+  tbody tr:hover, tbody tr.selected { background: var(--accent-soft); }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+  #detail { margin-top: 18px; padding: 20px; }
+  dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 24px; margin: 14px 0 0; }
+  dt { font-size: 12px; color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .call { border-top: 1px solid var(--line); padding: 12px 0; }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; background: var(--warn-soft); color: var(--warn); }
+  .badge.registered, .badge.updated { background: var(--ok-soft); color: var(--ok); }
+  pre { margin: 8px 0 0; padding: 12px; white-space: pre-wrap; font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--bg); border-radius: 8px; max-height: 320px; overflow-y: auto; }
+  summary { cursor: pointer; color: var(--accent); margin-top: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Patient Registrations</h1>
+      <div class="muted" id="count">Loading…</div>
+    </div>
+    <div class="muted">Demo data only · <a href="/docs">API docs</a></div>
+  </header>
+
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="Filter by name, phone, city or state" aria-label="Filter patients">
+    <button id="refresh" type="button">Refresh</button>
+  </div>
+
+  <div class="panel scroll">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Date of birth</th><th>Sex</th><th>Phone</th><th>City</th><th>State</th><th>Language</th><th>Registered (UTC)</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden></div>
+  </div>
+
+  <section class="panel" id="detail" hidden></section>
+</main>
+
+<script>
+// All values are inserted with textContent, never innerHTML, so nothing a
+// caller said on the phone can be interpreted as markup.
+const rows = document.getElementById("rows");
+const empty = document.getElementById("empty");
+const count = document.getElementById("count");
+const detail = document.getElementById("detail");
+const search = document.getElementById("search");
+let patients = [];
+let selectedId = null;
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+const phone = (p) => (p ? `(${p.slice(0, 3)}) ${p.slice(3, 6)}-${p.slice(6)}` : "");
+const when = (t) => (t ? t.replace("T", " ").replace("Z", "") : "");
+
+async function api(path) {
+  const response = await fetch(path);
+  const body = await response.json();
+  if (body.error) throw new Error(body.error.message);
+  return body.data;
+}
+
+function renderRows() {
+  const term = search.value.trim().toLowerCase();
+  const shown = patients.filter((p) =>
+    [p.first_name, p.last_name, p.phone_number, p.city, p.state].join(" ").toLowerCase().includes(term));
+  rows.replaceChildren(...shown.map((p) => {
+    const tr = el("tr", null, p.patient_id === selectedId ? "selected" : "");
+    tr.tabIndex = 0;
+    [`${p.first_name} ${p.last_name}`, p.date_of_birth, p.sex, phone(p.phone_number),
+     p.city, p.state, p.preferred_language, when(p.created_at)].forEach((v) => tr.append(el("td", v)));
+    tr.addEventListener("click", () => showPatient(p));
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter") showPatient(p); });
+    return tr;
+  }));
+  count.textContent = `${patients.length} patient${patients.length === 1 ? "" : "s"}`;
+  empty.hidden = shown.length > 0;
+  empty.textContent = patients.length ? "No patients match the filter." : "No patients registered yet.";
+}
+
+async function showPatient(p) {
+  selectedId = p.patient_id;
+  renderRows();
+  const fields = [
+    ["Patient ID", p.patient_id], ["Date of birth", p.date_of_birth], ["Sex", p.sex],
+    ["Phone", phone(p.phone_number)], ["Email", p.email],
+    ["Address", [p.address_line_1, p.address_line_2].filter(Boolean).join(", ")],
+    ["City, state, ZIP", `${p.city}, ${p.state} ${p.zip_code}`],
+    ["Insurance provider", p.insurance_provider], ["Member ID", p.insurance_member_id],
+    ["Preferred language", p.preferred_language],
+    ["Emergency contact", [p.emergency_contact_name, phone(p.emergency_contact_phone)].filter(Boolean).join(", ")],
+    ["Created (UTC)", when(p.created_at)], ["Updated (UTC)", when(p.updated_at)],
+  ];
+  const dl = el("dl");
+  fields.forEach(([label, value]) => {
+    const item = el("div");
+    item.append(el("dt", label), el("dd", value || "—"));
+    dl.append(item);
+  });
+  const callsBox = el("div", "Loading calls…", "muted");
+  detail.replaceChildren(el("h2", `${p.first_name} ${p.last_name}`), dl, el("h3", "Calls"), callsBox);
+  detail.hidden = false;
+
+  try {
+    const calls = await api(`/patients/${p.patient_id}/calls`);
+    if (selectedId !== p.patient_id) return;
+    if (!calls.length) { callsBox.textContent = "No calls linked to this patient."; return; }
+    callsBox.className = "";
+    callsBox.replaceChildren(...calls.map((c) => {
+      const box = el("div", null, "call");
+      const head = el("div");
+      head.append(el("span", c.outcome || "unknown", `badge ${c.outcome || ""}`),
+                  el("span", `  ${when(c.started_at || c.created_at)} UTC`, "muted"));
+      box.append(head);
+      if (c.summary) box.append(el("div", c.summary));
+      if (c.transcript) {
+        const details = el("details");
+        details.append(el("summary", "Transcript"), el("pre", c.transcript));
+        box.append(details);
+      }
+      return box;
+    }));
+  } catch (error) {
+    callsBox.textContent = `Could not load calls: ${error.message}`;
+  }
+}
+
+async function load() {
+  try {
+    patients = await api("/patients");
+    renderRows();
+  } catch (error) {
+    count.textContent = `Could not load patients: ${error.message}`;
+  }
+}
+
+search.addEventListener("input", renderRows);
+document.getElementById("refresh").addEventListener("click", load);
+load();
+</script>
+</body>
+</html>

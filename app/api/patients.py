@@ -16,7 +16,15 @@ from sqlalchemy.orm import Session
 from app.api.responses import ApiError, success
 from app.db import get_session
 from app.models import Patient
-from app.schemas import PatientCreate, PatientOut, PatientUpdate, normalise_phone, parse_date
+from app.schemas import (
+    CallOut,
+    PatientCreate,
+    PatientOut,
+    PatientUpdate,
+    normalise_phone,
+    parse_date,
+)
+from app.services import calls as call_service
 from app.services import patients as patient_service
 
 router = APIRouter(prefix="/patients", tags=["patients"])
@@ -104,3 +112,10 @@ def update_patient(patient_id: PatientId, body: PatientUpdate, session: DbSessio
 def delete_patient(patient_id: PatientId, session: DbSession) -> JSONResponse:
     patient = patient_service.soft_delete_patient(session, patient_id)
     return success(serialise(patient))
+
+
+@router.get("/{patient_id}/calls", summary="List a patient's calls, with transcripts")
+def list_patient_calls(patient_id: PatientId, session: DbSession) -> JSONResponse:
+    patient = patient_service.get_patient(session, patient_id)
+    calls = call_service.list_for_patient(session, patient.patient_id)
+    return success([CallOut.model_validate(call).model_dump() for call in calls])

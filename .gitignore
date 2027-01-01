@@ -10,7 +10,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Local database files (production data lives on the Railway volume)
+# Local database files (production data lives in Neon Postgres)
 data/
 *.db
 *.db-journal

@@ -173,3 +173,22 @@ def test_unexpected_error_returns_enveloped_500(client, monkeypatch):
     monkeypatch.setattr("app.services.patients.repository.list_patients", boom)
     error = assert_error(client.get("/patients"), 500, "internal_error")
     assert "exploded" not in error["message"]  # internals are not leaked
+
+
+# --- Call history and dashboard ----------------------------------------------------
+
+
+def test_calls_for_patient_is_empty_before_any_call(client, created):
+    response = client.get(f"/patients/{created['patient_id']}/calls")
+    assert response.status_code == 200
+    assert response.json() == {"data": [], "error": None}
+
+
+def test_calls_for_unknown_patient_is_404(client):
+    assert_error(client.get(f"/patients/{uuid.uuid4()}/calls"), 404, "not_found")
+
+
+def test_dashboard_page_is_served(client):
+    response = client.get("/dashboard")
+    assert response.status_code == 200
+    assert "Patient Registrations" in response.text
